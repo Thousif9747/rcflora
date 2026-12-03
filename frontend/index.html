@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#173B26">
+    <meta name="robots" content="noindex">
+    <title>RC Flora | Bring Nature Home</title>
+    <style>
+      .flora-opening { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; pointer-events: none; background: #f8f3e8; color: #173b26; animation: flora-opening-exit .35s 1.25s both; }
+      .flora-opening-logo { position: relative; font: 600 clamp(2.4rem, 9vw, 4rem)/1 Georgia, serif; letter-spacing: .09em; }
+      .flora-opening-lockup { text-align: center; }
+      .flora-opening-tagline { margin: .75rem 0 0; color: #456145; font: 600 .85rem/1.4 system-ui, sans-serif; letter-spacing: .16em; }
+      .flora-opening-flower { position: absolute; left: 50%; top: 50%; font: 1.55rem/1 Georgia, serif; color: #a35763; animation: flora-opening-bloom .68s var(--delay, 0ms) both; }
+      .flora-opening-flower:nth-child(even) { color: #ae752c; }
+      @keyframes flora-opening-bloom { from { opacity: 0; transform: scale(.15); } to { opacity: 1; transform: translate(var(--x), var(--y)) rotate(15deg); } }
+      @keyframes flora-opening-exit { to { opacity: 0; visibility: hidden; } }
+      @media (prefers-reduced-motion: reduce) { .flora-opening { display: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="flora-opening" aria-hidden="true">
+      <div class="flora-opening-lockup"><div class="flora-opening-logo">
+        <span class="flora-opening-flower" style="--x:-122px;--y:-49px">✿</span>
+        <span class="flora-opening-flower" style="--x:-89px;--y:34px;--delay:45ms">✿</span>
+        <span class="flora-opening-flower" style="--x:-38px;--y:-71px;--delay:90ms">✿</span>
+        <span class="flora-opening-flower" style="--x:34px;--y:-65px;--delay:135ms">✿</span>
+        <span class="flora-opening-flower" style="--x:69px;--y:38px;--delay:180ms">✿</span>
+        <span class="flora-opening-flower" style="--x:104px;--y:-51px;--delay:225ms">✿</span>
+        RC FLORA
+      </div><p class="flora-opening-tagline">Bring Nature Home</p></div>
+    </div>
+    <script>
+      if (/^\/(admin|delivery)(\/|$)/.test(location.pathname)) document.querySelector('.flora-opening').remove();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+

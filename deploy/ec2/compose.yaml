@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rc_flora_db
+      POSTGRES_USER: rc_flora_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "rc_flora_user", "-d", "rc_flora_db"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  backend:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      DJANGO_ALLOWED_HOSTS: ${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+      DB_NAME: rc_flora_db
+      DB_USER: rc_flora_user
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_ROOT: /data/media
+      PRIVATE_MEDIA_ROOT: /data/private-media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - public_media:/data/media
+      - private_media:/data/private-media
+      - static_files:/app/staticfiles
+      - ./seed:/seed:ro
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./storefront:/srv/storefront:ro
+      - public_media:/srv/media:ro
+      - static_files:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  postgres_data:
+  public_media:
+  private_media:
+  static_files:
+  caddy_data:
+  caddy_config:
