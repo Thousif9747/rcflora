@@ -38,7 +38,7 @@ export default function Cart() {
             ))}
           </ul>
           <p className="cart-subtotal">Item subtotal <strong>{money.format(subtotal / 100)}</strong></p>
-          {preview ? <p>This is a demo cart. Orders are unavailable in this preview.</p> : items.every(item => item.quantity <= item.stock) ? <Link to="/checkout" className="button">Proceed to Checkout</Link> : <p>Adjust unavailable items before checkout.</p>}
+          {items.every(item => item.quantity <= item.stock) ? <Link to="/checkout" className="button">{preview ? 'Preview Checkout' : 'Proceed to Checkout'}</Link> : <p>Adjust unavailable items before checkout.</p>}
         </>
       ) : <div className="empty-cart"><Sprout size={38} aria-hidden="true" /><p>Your cart is empty.</p><Link to="/plant-finder" className="button">Find a Plant</Link></div>}
       <Link to="/shop" className="button button-outline">Continue shopping</Link>

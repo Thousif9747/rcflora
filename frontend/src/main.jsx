@@ -69,7 +69,8 @@ createRoot(document.getElementById('root')).render(
                 {!preview && <Route path="/login" element={<SignIn />} />}
                 {!preview && <Route path="/account" element={<RequireAccount><Account /></RequireAccount>} />}
                 {!preview && <Route path="/wishlist" element={<RequireAccount><Wishlist /></RequireAccount>} />}
-                {!preview && <Route path="/checkout" element={<RequireAccount><Checkout /></RequireAccount>} />}
+                <Route path="/checkout" element={preview ? <Checkout demo /> : <RequireAccount><Checkout /></RequireAccount>} />
+                {preview && <Route path="/admin" element={<section className="store-section account-page"><h1>Admin Login</h1><p>Admin sign-in will be available when the store backend is connected.</p></section>} />}
                 {!preview && <Route path="/claims" element={<RequireAccount><Claims /></RequireAccount>} />}
                 {!preview && <Route path="/orders" element={<RequireAccount><Orders /></RequireAccount>} />}
                 {!preview && <Route path="/delivery" element={<RequireAccount><DeliveryWorkspace /></RequireAccount>} />}

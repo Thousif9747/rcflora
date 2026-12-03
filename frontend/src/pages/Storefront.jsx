@@ -113,6 +113,7 @@ function StoreFooter() {
         <nav aria-label="Account and delivery links">
           <h2>My RC Flora</h2>
           <Link to="/account">My Account</Link>
+          <Link to="/admin">Admin Login</Link>
           <Link to="/orders">Track My Order</Link>
           <Link to="/wishlist">Wishlist</Link>
           <Link to="/cart">Shopping Cart</Link>
@@ -483,7 +484,7 @@ export function ProductDetails() {
             <ShoppingBag size={18} aria-hidden="true" />
             {addLabel}
           </button>
-          {!preview && <button type="button" className="button" disabled={addDisabled} onClick={buyNow}>Buy Now</button>}
+          <button type="button" className="button" disabled={addDisabled} onClick={buyNow}>Buy Now</button>
           {!preview && <button type="button" className={`button button-outline wishlist-action ${confirmation === "Saved to your wishlist." ? "wishlist-saved" : ""}`} disabled={saving} onClick={saveProduct}><Heart size={18} aria-hidden="true" /> {confirmation === "Saved to your wishlist." ? "Saved to Wishlist" : "Save to Wishlist"}</button>}
         </div>
         <p role="status">{confirmation}</p>
@@ -494,7 +495,7 @@ export function ProductDetails() {
     <div className="mobile-purchase-bar">
       <strong>{money.format(price)}</strong>
       <button type="button" className="button button-outline" disabled={addDisabled} onClick={addToCart}><ShoppingBag size={17} aria-hidden="true" />{confirmation === 'Added to your cart.' ? 'Added to Cart' : addLabel}</button>
-      {!preview && <button type="button" className="button" disabled={addDisabled} onClick={buyNow}>Buy Now</button>}
+      <button type="button" className="button" disabled={addDisabled} onClick={buyNow}>Buy Now</button>
     </div>
     {!configured.length && product.plant_placement && variant?.pot_diameter_cm > 0 && <PlantPairing key={variant.id} plant={product} plantVariant={variant} />}
     <ProductSuggestions category={product.category_slug} exclude={[product.slug]} title="You Might Also Like" />

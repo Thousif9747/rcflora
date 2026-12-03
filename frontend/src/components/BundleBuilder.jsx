@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useCart } from '../context/GuestCart.jsx';
 import { usePublicApi } from '../hooks/usePublicApi.js';
 import { BotanicalImage } from './DesignKit.jsx';
@@ -17,6 +17,7 @@ function BundlePlant({ slug, selected, disabled, onToggle }) {
 }
 
 export default function BundleBuilder({ product, variants }) {
+  const navigate = useNavigate();
   const { add, items, loading, saving, awaitingCart, error } = useCart();
   const [picks, setPicks] = useState([]);
   const [message, setMessage] = useState('');
@@ -32,8 +33,10 @@ export default function BundleBuilder({ product, variants }) {
     setPicks(current => current.includes(slug) ? current.filter(pick => pick !== slug) : [...current, slug]);
   }
 
-  async function addBundle() {
-    if (available && await add(product, selected)) setMessage('Your bundle was added to the cart.');
+  async function addBundle(checkout = false) {
+    if (!available || !await add(product, selected)) return;
+    if (checkout) navigate('/checkout');
+    else setMessage('Your bundle was added to the cart.');
   }
 
   return <section className="store-section bundle-builder">
@@ -50,7 +53,9 @@ export default function BundleBuilder({ product, variants }) {
     </div>
     <div className="bundle-actions">
       <button type="button" className="button" disabled={!available || loading || saving || awaitingCart}
-        onClick={addBundle}>Add Bundle to Cart</button>
+        onClick={() => addBundle()}>Add Bundle to Cart</button>
+      <button type="button" className="button button-outline" disabled={!available || loading || saving || awaitingCart}
+        onClick={() => addBundle(true)}>Buy Now</button>
       {picks.length === required && !available && <p>This selection is unavailable. Try changing one plant.</p>}
       {message && <p role="status">{message} <Link to="/cart">View cart</Link></p>}
       {error && <p role="alert">{error}</p>}

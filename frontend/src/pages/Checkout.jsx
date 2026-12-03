@@ -8,11 +8,13 @@ import { accountRequest, useSession } from '../context/Session.jsx';
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const label = value => value.replaceAll('_', ' ').toLowerCase();
 
-export function Checkout() {
+export function Checkout({ demo = false }) {
   const { items, clearCart, loading, saving, awaitingCart } = useCart();
   const navigate = useNavigate();
   const [payment, setPayment] = useState(null);
   const [postalCode, setPostalCode] = useState('');
+  const [address, setAddress] = useState({ street: '', city: '', state: '' });
+  const [locating, setLocating] = useState(false);
   const [giftNote, setGiftNote] = useState('');
   const [ribbon, setRibbon] = useState(false);
   const [delivery, setDelivery] = useState(null);
@@ -23,18 +25,50 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (demo) return undefined;
     let active = true;
     accountRequest('/payments/config/')
       .then(data => { if (active) setPayment(data); })
       .catch(error => { if (active) setConfigError(error.message); });
     return () => { active = false; };
-  }, []);
+  }, [demo]);
 
   const isCod = payment?.checkout_method === 'cod';
   const available = isCod || Boolean(payment?.checkout_method === 'online' && (payment.upi_id || payment.qr_code_image || payment.payment_details));
   const quote = delivery?.postal_code === postalCode ? delivery : null;
   const itemTotal = items.reduce((paisa, item) => paisa + Math.round(Number(item.lineTotal ?? item.price * item.quantity) * 100), 0) / 100;
   const fee = Number(quote?.area?.delivery_fee ?? 0);
+
+  async function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      setQuoteError('Location is unavailable on this device. Enter your address manually.');
+      return;
+    }
+    setLocating(true);
+    setQuoteError('');
+    try {
+      const { coords } = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false, timeout: 10000, maximumAge: 60000,
+      }));
+      const result = await accountRequest('/serviceability/check/', {
+        method: 'POST', payload: { latitude: coords.latitude, longitude: coords.longitude },
+      });
+      if (result.address) {
+        setAddress(current => ({
+          street: current.street || result.address.street || '',
+          city: result.address.city || current.city,
+          state: result.address.state || current.state,
+        }));
+      }
+      if (result.postal_code) {
+        setPostalCode(result.postal_code);
+        setDelivery(result);
+      } else setQuoteError(result.message || 'Enter your delivery PIN code manually.');
+    } catch (problem) {
+      setQuoteError(problem.code === 1 ? 'Location permission was denied. Enter your address manually.' :
+        problem instanceof Error ? problem.message : 'Your location could not be found. Enter your address manually.');
+    } finally { setLocating(false); }
+  }
 
   async function checkDelivery() {
     setChecking(true);
@@ -54,7 +88,7 @@ export function Checkout() {
 
   async function submit(event) {
     event.preventDefault();
-    if (!available || !quote?.serviceable || busy || saving || awaitingCart || !items.length) return;
+    if (demo || !available || !quote?.serviceable || busy || saving || awaitingCart || !items.length) return;
     setBusy(true);
     setError('');
     try {
@@ -77,20 +111,27 @@ export function Checkout() {
   return (
     <section className="store-section account-page">
       <h1>Checkout</h1>
+      {demo && <p role="note">Checkout preview only. Use sample details to try the form. Order placement and location lookup require the store backend.</p>}
       {loading ? <p role="status">Loading your cart…</p> : awaitingCart ? <p><Link to="/cart">Return to your cart to retry syncing.</Link></p> : !items.length ? <p>Your cart is empty. <Link to="/shop">Browse plants</Link></p> : (
         <form className="store-form" onSubmit={submit}>
           <h2>Delivery address</h2>
+          {!demo && <Button className="button-outline" onClick={useCurrentLocation} disabled={locating || checking}>
+            {locating ? 'Finding your address…' : 'Use Current Location'}
+          </Button>}
           <Field label="Full name" id="shipping-name" name="shipping_full_name" autoComplete="shipping name" maxLength={255} required />
           <Field label="Mobile number" id="shipping-phone" name="shipping_phone" type="tel" autoComplete="shipping tel" maxLength={20} required />
-          <Field label="Street address" id="shipping-address" name="shipping_address" autoComplete="shipping address-line1" maxLength={255} required />
-          <Field label="City" id="shipping-city" name="shipping_city" autoComplete="shipping address-level2" maxLength={100} required />
-          <Field label="State" id="shipping-state" name="shipping_state" autoComplete="shipping address-level1" maxLength={100} required />
+          <Field label="Street address" id="shipping-address" name="shipping_address" autoComplete="shipping address-line1" maxLength={255} required
+            value={address.street} onChange={event => setAddress({ ...address, street: event.target.value })} />
+          <Field label="City" id="shipping-city" name="shipping_city" autoComplete="shipping address-level2" maxLength={100} required
+            value={address.city} onChange={event => setAddress({ ...address, city: event.target.value })} />
+          <Field label="State" id="shipping-state" name="shipping_state" autoComplete="shipping address-level1" maxLength={100} required
+            value={address.state} onChange={event => setAddress({ ...address, state: event.target.value })} />
           <Field label="PIN code" id="shipping-postal-code" name="shipping_postal_code" inputMode="numeric" pattern="[1-9][0-9]{5}"
             maxLength={6} autoComplete="shipping postal-code" value={postalCode} required
             onChange={event => { setPostalCode(event.target.value); setQuoteError(''); }} />
-          <Button className="button-outline" onClick={checkDelivery} disabled={checking || !/^[1-9][0-9]{5}$/.test(postalCode)}>
+          {!demo && <Button className="button-outline" onClick={checkDelivery} disabled={locating || checking || !/^[1-9][0-9]{5}$/.test(postalCode)}>
             {checking ? 'Checking delivery…' : 'Check delivery'}
-          </Button>
+          </Button>}
           {quoteError && <p role="alert">{quoteError}</p>}
           {quote && <p role="status">{quote.message}{quote.serviceable && quote.area?.estimated_delivery_days != null
             ? ` Allow ${quote.area.estimated_delivery_days} days for delivery.` : ''}</p>}
@@ -109,7 +150,7 @@ export function Checkout() {
             {giftNote.trim() && <GiftCard note={giftNote} ribbon={ribbon} />}
           </details>
           <h2>Payment</h2>
-          {configError ? <p role="alert">{configError}</p> : !payment ? <p role="status">Loading payment options…</p> :
+          {demo ? <p>Cash on Delivery · {money.format(itemTotal)} before delivery</p> : configError ? <p role="alert">{configError}</p> : !payment ? <p role="status">Loading payment options…</p> :
             isCod ? <p><strong>Cash on Delivery</strong><br />Pay your order total in cash when it arrives.</p> :
             available ? <p>Manual payment. Your order page will show the confirmed amount and payment details.</p> :
               <p>Payment is unavailable until the shop configures a payment method.</p>}
