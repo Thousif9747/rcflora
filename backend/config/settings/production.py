@@ -13,6 +13,11 @@ CORS_ALLOWED_ORIGINS = [
     for origin in config('CORS_ALLOWED_ORIGINS', default='').split(',')
     if origin.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in config('CSRF_TRUSTED_ORIGINS', default='').split(',')
+    if origin.strip()
+]
 
 # Nginx terminates TLS and forwards the original scheme in this header.
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

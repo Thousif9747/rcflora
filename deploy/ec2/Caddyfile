@@ -1,4 +1,14 @@
+{
+    default_sni {$PUBLIC_HOST}
+}
+
 {$PUBLIC_HOST} {
+    tls {
+        issuer acme {
+            profile shortlived
+            disable_tlsalpn_challenge
+        }
+    }
     encode zstd gzip
 
     @django path /api/* /django-admin /django-admin/* /.well-known/assetlinks.json
