@@ -79,3 +79,15 @@ Customers can open a delivered order and choose Request or Track a Return. Staff
 ## Karnataka delivery PIN directory
 
 The bundled Karnataka PIN directory is a subset of the Department of Posts All India Pincode Directory on data.gov.in (GODL-India), obtained from the dropdevrahul/pincodes-india CSV mirror. It includes one representative post office and district per PIN. Django admin PIN entries take precedence for local eligibility overrides, fees, and estimates.
+
+## Catalog data
+
+The repository includes the public catalog snapshot and images in
+`frontend/catalog-demo/`. Run `npm ci` and `npm run build:demo` from
+`frontend/` for a self-contained storefront preview.
+
+For a fresh Django database, run migrations, copy the contents of
+`frontend/catalog-demo/media/` to the configured public media root,
+then run `python manage.py loaddata ../deploy/ec2/catalog-seed.json`
+from `backend/`. The fixture includes the catalog, options, stock,
+and public storefront content. Create production staff accounts separately.
