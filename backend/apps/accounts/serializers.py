@@ -132,22 +132,32 @@ class RegisterSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(required=False, allow_blank=True)
     phone = serializers.CharField(max_length=30, required=False, allow_blank=True)
+    username = serializers.RegexField(r'\A[a-zA-Z0-9][a-zA-Z0-9_-]*\Z', max_length=40, required=False)
     password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
         email = (attrs.get('email') or '').strip().lower()
         phone = attrs.get('phone')
+        username = attrs.get('username')
         password = attrs.get('password')
 
+        if username and (email or phone):
+            raise serializers.ValidationError('Provide one sign-in identifier.')
         if email and phone:
             raise serializers.ValidationError('Provide either email or phone, not both.')
-        if not (email or phone):
+        if not (email or phone or username):
             raise serializers.ValidationError('Email or phone is required.')
         if not password:
             raise serializers.ValidationError('Password is required.')
 
         user = None
-        if email:
+        if username:
+            user = User.objects.filter(
+                email=f'{username.lower()}@staff.rcflora.invalid', role='ADM', is_staff=True, is_active=True,
+            ).first()
+            if user is None or not user.check_password(password):
+                raise serializers.ValidationError('Invalid username or password.')
+        elif email:
             matches = list(User.objects.filter(email__iexact=email)[:2])
             if len(matches) != 1 or not matches[0].check_password(password):
                 raise serializers.ValidationError('Invalid email or password.')

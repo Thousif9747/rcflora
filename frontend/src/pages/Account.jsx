@@ -14,6 +14,7 @@ export function SignIn() {
   const { signIn } = useSession();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const adminSignIn = /^\/admin(?:\/|$)/.test(state?.returnTo || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -22,7 +23,12 @@ export function SignIn() {
     setError('');
     setBusy(true);
     try {
-      const user = await signIn(Object.fromEntries(new FormData(event.currentTarget)));
+      const credentials = Object.fromEntries(new FormData(event.currentTarget));
+      if (adminSignIn && !credentials.email.includes('@')) {
+        credentials.username = credentials.email.trim();
+        delete credentials.email;
+      }
+      const user = await signIn(credentials);
       navigate(user.role === 'DLV' ? '/delivery' : state?.returnTo || (user.role === 'ADM' ? '/admin' : '/account'), { replace: true });
     } catch (error) {
       setError(error.message);
@@ -33,9 +39,9 @@ export function SignIn() {
 
   return (
     <section className="store-section account-page">
-      <h1>Sign in</h1>
+      <h1>{adminSignIn ? 'Admin sign in' : 'Sign in'}</h1>
       <form className="store-form" onSubmit={submit}>
-        <Field label="Email" id="login-email" name="email" type="email" autoComplete="username" required />
+        <Field label={adminSignIn ? 'Username or email' : 'Email'} id="login-email" name="email" type={adminSignIn ? 'text' : 'email'} autoComplete="username" required />
         <Field label="Password" id="login-password" name="password" type="password" autoComplete="current-password" required />
         {error && <p role="alert">{error}</p>}
         <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
