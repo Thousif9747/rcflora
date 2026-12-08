@@ -13,7 +13,8 @@ from django.db.models.deletion import ProtectedError
 from decimal import Decimal, InvalidOperation
 import uuid
 import json
-from .models import Category, Product, ProductReview, ProductImage, AdBanner, Offer, ProductVariant
+from .models import Category, Product, ProductReview, ProductImage, AdBanner, Offer, ProductVariant, ProductArrangement
+from .arrangement import HOME_SCOPES, arrangement_products, order_products
 from .serializers import CategorySerializer, ProductSerializer, ProductReviewSerializer, AdBannerSerializer, OfferSerializer, ProductImageSerializer, ProductVariantSerializer
 
 
@@ -67,6 +68,8 @@ class ProductViewSet(UnpaginatedAllMixin, viewsets.ModelViewSet):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
     def get_permissions(self):
+        if self.action == 'arrangement':
+            return [permissions.IsAdminUser()]
         if self.request.method in permissions.SAFE_METHODS:
             return [permissions.AllowAny()]
         return [permissions.IsAdminUser()]
@@ -175,9 +178,57 @@ class ProductViewSet(UnpaginatedAllMixin, viewsets.ModelViewSet):
                 ordering = ordering.replace('base_price', 'catalog_price')
             queryset = queryset.order_by(ordering, 'pk')
         else:
-            queryset = queryset.order_by('-created_at', 'pk')
+            scope = params.get('display_order') or 'all'
+            if scope == 'all' and category:
+                category_record = Category.objects.filter(pk=category_uuid).first() if category_uuid else Category.objects.filter(slug=category).first()
+                if category_record:
+                    scope = f'category:{category_record.slug}'
+            queryset = order_products(queryset, scope)
 
         return queryset
+
+    @action(detail=False, methods=['get', 'post'])
+    def arrangement(self, request):
+        scope = request.query_params.get('scope', 'all')
+        pool = arrangement_products(scope)
+        if request.method == 'POST':
+            identifiers = request.data.get('product_ids')
+            if not isinstance(identifiers, list) or len(identifiers) > 10000:
+                raise ValidationError({'product_ids': 'Provide the ordered product list.'})
+            try:
+                identifiers = [str(uuid.UUID(str(value))) for value in identifiers]
+            except (TypeError, ValueError, AttributeError):
+                raise ValidationError({'product_ids': 'Invalid product identifier.'})
+            if len(set(identifiers)) != len(identifiers):
+                raise ValidationError({'product_ids': 'A product can appear only once.'})
+            eligible = {str(identifier) for identifier in pool.values_list('pk', flat=True)}
+            if not set(identifiers).issubset(eligible):
+                raise ValidationError({'product_ids': 'Some products no longer belong to this list. Reload and try again.'})
+            with transaction.atomic():
+                ProductArrangement.objects.get_or_create(scope=scope)
+                saved = ProductArrangement.objects.select_for_update().get(scope=scope)
+                if request.data.get('revision') != saved.revision:
+                    return Response({'detail': 'This arrangement changed in another session. Reload before saving.'}, status=409)
+                saved.product_ids = identifiers
+                saved.revision += 1
+                saved.save(update_fields=['product_ids', 'revision'])
+        saved = ProductArrangement.objects.filter(scope=scope).first()
+        scopes = [{'value': 'all', 'label': 'All Products'}]
+        scopes.extend({'value': value, 'label': label} for value, label in HOME_SCOPES)
+        for category_record in Category.objects.all():
+            scopes.append({'value': f'category:{category_record.slug}', 'label': f'Category · {category_record.name}'})
+            if category_record.slug in {'pots-planters', 'cactus-and-succulent', 'flowers',
+                                        'lucky-plants', 'garden-balcony-stand', 'gardening-tools', 'seeds'}:
+                scopes.append({'value': f'home:category:{category_record.slug}', 'label': f'Homepage category · {category_record.name}'})
+        products = []
+        for product in order_products(pool, scope).prefetch_related('images'):
+            products.append({
+                'id': str(product.id), 'name': product.name, 'slug': product.slug,
+                'is_active': product.is_active,
+                'image_url': self.get_serializer(product).get_image_url(product),
+            })
+        return Response({'scope': scope, 'revision': saved.revision if saved else 0,
+                         'scopes': scopes, 'products': products})
 
     @transaction.atomic
     def perform_create(self, serializer):

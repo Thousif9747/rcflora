@@ -22,13 +22,26 @@ export function BotanicalImage({ src, srcSet, sizes, alt, width, height, eager =
 }
 
 export function ProductCard({ product }) {
+  const price = Number(product.price);
+  const mrp = Number(product.mrp);
+  const discount = mrp > price && price >= 0 ? Math.floor((mrp - price) * 100 / mrp) : 0;
+  const reviewCount = Number(product.reviewCount) || 0;
+  const rating = Number(product.averageRating);
   return (
     <article className="card">
-      <BotanicalImage width={400} height={500} {...product.image} />
+      <div className="product-card-photo">
+        <BotanicalImage width={400} height={500} {...product.image} />
+        {discount > 0 && <div className="product-sale-label"><span>Flora specials</span><strong>{discount}% OFF</strong></div>}
+        <span className="product-photo-rating" aria-label={reviewCount > 0 && rating > 0 ? `${rating.toFixed(1)} out of 5 from ${reviewCount} reviews` : 'No reviews yet'}>
+          {reviewCount > 0 && rating > 0 ? <><span aria-hidden="true">★</span> {rating.toFixed(1)} <span className="rating-divider">|</span> {reviewCount}</> : 'Be first to review'}
+        </span>
+      </div>
       <div className="card-copy">
         <h3>{product.name}</h3>
         <p>{product.tagline}</p>
-        <strong>{priceFormatter.format(product.price)}</strong>
+        <div className="product-card-price"><strong>{priceFormatter.format(price)}</strong>
+          {discount > 0 && <><del>{priceFormatter.format(mrp)}</del><span className="product-savings">Save {priceFormatter.format(mrp - price)}</span></>}
+        </div>
       </div>
     </article>
   );

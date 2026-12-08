@@ -21,6 +21,11 @@ function CatalogItem({ product, preferences }) {
   const [message, setMessage] = useState('');
   const variants = (product.variants ?? []).filter(variant => variant.is_active);
   const variant = variants[0];
+  const displayVariant = variants.find(option => option.id === product.cheapest_variant?.id);
+  const displayPrice = product.cheapest_variant?.price ?? product.base_price;
+  const displayMrp = displayVariant?.mrp ?? (
+    Number(displayPrice) === Number(product.base_price) ? product.mrp : null
+  );
   const purchasable = product.is_available && (variants.length
     ? variants.some(option => option.stock > 0)
     : product.stock > 0);
@@ -35,13 +40,16 @@ function CatalogItem({ product, preferences }) {
   }
 
   return (
-    <div className="catalog-tile">
+    <div className="catalog-tile catalog-shop-card">
       <Link to={path} aria-label={product.name}>
         {product.category_slug === 'outdoor-plants' && <Bloom className="tile-bloom" />}
         <ProductCard product={{
           name: product.name,
-          tagline: product.unit_label || product.category_name,
-          price: product.cheapest_variant?.price ?? product.base_price,
+          tagline: product.description || product.unit_label || product.category_name,
+          price: displayPrice,
+          mrp: displayMrp,
+          averageRating: product.average_rating,
+          reviewCount: product.review_count,
           image: { alt: '', src: product.image_url },
         }} />
       </Link>

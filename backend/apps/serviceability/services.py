@@ -33,7 +33,11 @@ def _nominatim_request(path, params):
     query = urlencode({**params, 'format': 'jsonv2', 'addressdetails': 1})
     request = Request(
         f'{NOMINATIM_URL}{path}?{query}',
-        headers={'User-Agent': 'RCFlora-Serviceability/1.0 (support@example.invalid)'},
+        headers={
+            'User-Agent': 'RCFlora/1.0 (+https://rcflora.vercel.app/contact)',
+            'Accept': 'application/json',
+            'Accept-Language': 'en',
+        },
     )
     with urlopen(request, timeout=6) as response:
         return json.loads(response.read().decode('utf-8'))

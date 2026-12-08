@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, Eye, Plus, Search, Sprout } from 'lucide-react';
 import { accountRequest } from '../context/Session.jsx';
+import AdminVariantPhoto from '../components/AdminVariantPhoto.jsx';
+import AdminProductOrder from '../components/AdminProductOrder.jsx';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const optionDefaults = { name: '', sku: '', price: '', mrp: '', stock: 0, plant_size: '', planter_style: '',
@@ -48,6 +50,7 @@ export function AdminProducts() {
       finally { setImporting(false); }
     }}>{importing ? 'Importing…' : 'Import Demo Products'}</button>}
     {importStatus && <p role={importStatus.failed ? 'alert' : 'status'}>{importStatus.text}</p>}
+    <AdminProductOrder />
     <form className="admin-product-search" onSubmit={search}>
       <label><span>Search products</span><input name="search" type="search" defaultValue={params.get('search') || ''} /></label>
       <button className="button button-outline"><Search size={17} /> Search</button>
@@ -193,6 +196,11 @@ function ProductForm({ product, categories, creating, onSaved }) {
     </fieldset>
     <fieldset disabled={saving}>
       <legend>Plant variants &amp; options</legend>
+      <AdminVariantPhoto variants={variants} onUploaded={saved => {
+        setVariants(rows => rows.map(row =>
+          row.id === saved.id ? { ...row, image: saved.image, upload: undefined } : row,
+        ));
+      }} />
       {variants.map((variant, index) => <details className="admin-option" key={variant.id || index} open={!variant.id}>
         <summary>
           {variant.image && <img src={variant.image} width={36} height={36} alt="" />}

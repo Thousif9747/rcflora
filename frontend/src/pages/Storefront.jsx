@@ -25,6 +25,14 @@ const shopLink = category => `/shop?category=${encodeURIComponent(category)}`;
 export function StoreLayout() {
   const { pathname } = useLocation();
   const { count, loading } = useCart();
+  const headerRef = useRef(null);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      document.documentElement.style.setProperty('--store-header-height', entry.target.offsetHeight + 'px');
+    });
+    if (headerRef.current) observer.observe(headerRef.current);
+    return () => observer.disconnect();
+  }, []);
   const previousCount = useRef(null);
   const [sprout, setSprout] = useState(0);
   useLayoutEffect(() => {
@@ -39,7 +47,7 @@ export function StoreLayout() {
     <>
       <a className="skip-link" href="#store-main">Skip to content</a>
       <AnnouncementTicker />
-      <header className="store-header">
+      <header ref={headerRef} className={`store-header${pathname === '/' ? ' store-header-home' : ''}`}>
         <Link to="/categories" aria-label="Browse categories" className="mobile-menu"><Menu /></Link>
         <nav aria-label="Shop departments" className="department-nav">
           <Link to="/categories">Categories</Link>
@@ -56,8 +64,8 @@ export function StoreLayout() {
         </Link>
         <div className="store-actions">
           <StoreSearch />
-          <Link to="/wishlist" className="store-account-link" aria-label="Wishlist"><Heart size={22} aria-hidden="true" /></Link>
-          <Link to="/account" className="store-account-link" aria-label="My account"><UserRound size={22} aria-hidden="true" /></Link>
+
+
           <Link to="/cart" className="store-cart-link" aria-label={`Cart, ${count} items`}>
             <ShoppingBag size={22} aria-hidden="true" />{count > 0 && sprout > 0 && <Sprout key={sprout} size={18} className="cart-sprout" aria-hidden="true" />}
             {count > 0 && <span key={count} className="cart-badge-pop">{count}</span>}
@@ -77,9 +85,9 @@ export function StoreLayout() {
         <NavLink to="/" end><House size={21} />Home</NavLink>
         <NavLink to="/categories"><Grid2X2 size={21} />Categories</NavLink>
         <NavLink to="/plant-care"><BookOpen size={21} />Plant Care</NavLink>
-        <NavLink to="/wishlist"><Heart size={21} />Wishlist</NavLink>
+
         <NavLink to="/cart" className="mobile-cart-link"><ShoppingBag size={21} />Cart{count > 0 && sprout > 0 && <Sprout key={sprout} size={17} className="cart-sprout" aria-hidden="true" />}{count > 0 && <span key={count} className="mobile-cart-count cart-badge-pop" aria-label={`${count} items`}>{count}</span>}</NavLink>
-        <NavLink to="/account"><UserRound size={21} />Account</NavLink>
+        <NavLink to="/orders"><Truck size={21} />Orders</NavLink>
       </nav>
     </>
   );
@@ -112,10 +120,10 @@ function StoreFooter() {
         </nav>
         <nav aria-label="Account and delivery links">
           <h2>My RC Flora</h2>
-          <Link to="/account">My Account</Link>
+
           <Link to="/admin">Admin Login</Link>
           <Link to="/orders">Track My Order</Link>
-          <Link to="/wishlist">Wishlist</Link>
+
           <Link to="/cart">Shopping Cart</Link>
           <Link to="/shipping">Shipping &amp; Delivery</Link>
           <Link to="/returns">Returns &amp; Replacements</Link>
@@ -137,6 +145,10 @@ function StoreFooter() {
 function CategoryTiles({ categories, compact = false }) {
   return (
     <div className={`store-categories${compact ? ' store-categories-compact' : ''}`}>
+      {compact && <Link to="/shop" className="store-category">
+        <BotanicalImage width={160} height={160} src="/images/botanical-hero-small.webp" alt="" />
+        <span>All</span>
+      </Link>}
       {categories.map(category => (
         <Link key={category.id} to={shopLink(category.slug)} className="store-category">
           <BotanicalImage width={440} height={320} src={category.image_url} alt="" />
@@ -190,12 +202,12 @@ function GrowARoom() {
 
 export function StoreHome() {
   const categories = usePublicApi('catalog/categories/?all=true');
-  const featured = usePublicApi('catalog/products/?is_featured=true');
-  const indoor = usePublicApi('catalog/products/?category=indoor-plants&in_stock=true');
-  const outdoor = usePublicApi('catalog/products/?category=outdoor-plants&in_stock=true');
-  const arrivals = usePublicApi('catalog/products/?ordering=-created_at&in_stock=true');
-  const gifts = usePublicApi('catalog/products/?category=gifting&is_available=true');
-  const nursery = usePublicApi('catalog/products/?collection=nursery');
+  const featured = usePublicApi('catalog/products/?is_featured=true&display_order=home:featured');
+  const indoor = usePublicApi('catalog/products/?category=indoor-plants&in_stock=true&display_order=home:indoor');
+  const outdoor = usePublicApi('catalog/products/?category=outdoor-plants&in_stock=true&display_order=home:outdoor');
+  const arrivals = usePublicApi('catalog/products/?display_order=home:new&in_stock=true');
+  const gifts = usePublicApi('catalog/products/?category=gifting&is_available=true&display_order=home:gifts');
+  const nursery = usePublicApi('catalog/products/?collection=nursery&display_order=home:nursery');
   const nurseryPicks = list(nursery.data)
     .filter(product => product.image_url && product.category_slug !== 'combos')
     .slice(0, 6);
@@ -206,14 +218,16 @@ export function StoreHome() {
       <div className="store-benefits">
         <span><Leaf aria-hidden="true" />Nursery-grown plants</span>
         <span><Truck aria-hidden="true" />Delivery eligibility at checkout</span>
-        <span><ShieldCheck aria-hidden="true" />Secure account access</span>
+        <span><ShieldCheck aria-hidden="true" />Cash on delivery</span>
         <span><Headphones aria-hidden="true" />Plant care essentials</span>
       </div>
-      <section className="store-section" id="categories">
+      <section className="store-section category-intro">
         <div className="section-heading"><h2>Shop by Category</h2><Link to="/categories">View All Categories <ArrowRight size={17} /></Link></div>
         <CatalogStatus state={categories} empty="Categories will appear when the catalog is published." />
-        <CategoryTiles compact categories={list(categories.data).filter(category => !category.parent)} />
       </section>
+      <nav id="categories" aria-label="Shop categories">
+        <CategoryTiles compact categories={list(categories.data).filter(category => !category.parent)} />
+      </nav>
       <section className="store-section favourites">
         <div className="section-heading"><h2>Handpicked Plants Worth Bringing Home</h2><Link to="/shop">View All Products <ArrowRight size={17} /></Link></div>
         <CatalogStatus state={featured} empty="Featured plants will appear here as the nursery adds them." />
@@ -351,8 +365,8 @@ export function Shop() {
           <option value="">All categories</option>
           {list(categories.data).map(category => <option value={category.slug} key={category.id}>{category.name}</option>)}
         </select></label>
-        <label>Sort by <select value={params.get('ordering') || '-created_at'} onChange={event => setFilter('ordering', event.target.value)}>
-          <option value="-created_at">Newest</option><option value="base_price">Price low to high</option><option value="-base_price">Price high to low</option><option value="name">Name A–Z</option><option value="-average_rating">Top rated</option>
+        <label>Sort by <select value={params.get('ordering') || ''} onChange={event => setFilter('ordering', event.target.value)}>
+          <option value="">Recommended</option><option value="-created_at">Newest</option><option value="base_price">Price low to high</option><option value="-base_price">Price high to low</option><option value="name">Name A–Z</option><option value="-average_rating">Top rated</option>
         </select></label>
         {state.data?.count != null && <p>{state.data.count} {state.data.count === 1 ? 'product' : 'products'}</p>}
       </div>
@@ -386,7 +400,14 @@ export function ProductDetails() {
   const state = usePublicApi(`catalog/products/${encodeURIComponent(slug)}/`);
   const product = state.data;
   const { add, items, loading, saving: savingCart, awaitingCart, error: cartError } = useCart();
-  const [selection, setSelection] = useState('');
+  const [variantParams, setVariantParams] = useSearchParams();
+  const selection = variantParams.get('variant') || '';
+  function setSelection(id) {
+    const next = new URLSearchParams(variantParams);
+    next.set('variant', id);
+    setVariantParams(next, { replace: true, preventScrollReset: true });
+  }
+  const [quantity, setQuantity] = useState(1);
   const [confirmation, setConfirmation] = useState('');
   const [wishlistError, setWishlistError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -426,16 +447,17 @@ export function ProductDetails() {
   const stock = variant?.stock ?? product.stock;
   const inCart = items.find(item => item.id === (variant?.id ?? product.id))?.quantity ?? 0;
   const price = variant?.price ?? product.base_price;
-  const mrp = variant ? variant.mrp : product.mrp;
+  const mrp = variant?.mrp ?? (Number(price) === Number(product.base_price) ? product.mrp : null);
   const available = product.is_available && stock > 0;
+  const purchaseQuantity = Math.min(quantity, Math.max(1, stock - inCart));
   const addDisabled = loading || savingCart || awaitingCart || !available || stock <= inCart;
   const addLabel = !available ? 'Out of stock' : stock <= inCart ? 'Stock limit reached' : 'Add to Cart';
   async function addToCart() {
-    if (await add(product, variant)) setConfirmation('Added to your cart.');
+    if (await add(product, variant, purchaseQuantity)) setConfirmation('Added to your cart.');
   }
 
   async function buyNow() {
-    if (await add(product, variant)) navigate('/checkout');
+    if (await add(product, variant, purchaseQuantity)) navigate('/checkout');
   }
 
   return (
@@ -445,15 +467,9 @@ export function ProductDetails() {
       <div>
         <Link to={shopLink(product.category_slug)}>{product.category_name}</Link>
         <h1>{product.name}</h1>
-        <div className="detail-price">
-          <strong>{money.format(price)}</strong>
-          {Number(mrp) > Number(price) && <del aria-label={`MRP ${money.format(mrp)}`}>{money.format(mrp)}</del>}
-        </div>
         <p className={available ? 'detail-stock' : 'detail-stock unavailable'}>{available ? 'In stock' : 'Out of stock'}</p>
         {product.review_count > 0 && <p>★ {product.average_rating} · {product.review_count} {product.review_count === 1 ? 'review' : 'reviews'}</p>}
         <p>{product.description}</p>
-        <PlantCareCues product={product} />
-        <PlantSize height={variant?.height_cm} />
         {configured.length > 0 ? (
           <PlantConfiguration variants={configured} selected={variant} onSelect={id => { setSelection(id); setConfirmation(''); }} />
         ) : variants.length > 0 && (variants.some(option => option.colour_name) ? (
@@ -478,6 +494,17 @@ export function ProductDetails() {
             </div>
           </fieldset>
         ))}
+        <div className="detail-price">
+          <strong>{money.format(price)}</strong>
+          {Number(mrp) > Number(price) && <del aria-label={`MRP ${money.format(mrp)}`}>{money.format(mrp)}</del>}
+        </div>
+        <p className="price-tax-note">Inclusive of all taxes</p>
+        <div className="product-quantity">
+          <span>Quantity</span>
+          <button type="button" aria-label="Decrease quantity" disabled={purchaseQuantity <= 1} onClick={() => setQuantity(purchaseQuantity - 1)}>−</button>
+          <output aria-live="polite">{purchaseQuantity}</output>
+          <button type="button" aria-label="Increase quantity" disabled={addDisabled || purchaseQuantity >= stock - inCart} onClick={() => setQuantity(purchaseQuantity + 1)}>+</button>
+        </div>
         <div className="control-row">
           <button type="button" className="button" disabled={addDisabled}
             onClick={addToCart}>
@@ -485,11 +512,13 @@ export function ProductDetails() {
             {addLabel}
           </button>
           <button type="button" className="button" disabled={addDisabled} onClick={buyNow}>Buy Now</button>
-          {!preview && <button type="button" className={`button button-outline wishlist-action ${confirmation === "Saved to your wishlist." ? "wishlist-saved" : ""}`} disabled={saving} onClick={saveProduct}><Heart size={18} aria-hidden="true" /> {confirmation === "Saved to your wishlist." ? "Saved to Wishlist" : "Save to Wishlist"}</button>}
+          {user && !preview && <button type="button" className={`button button-outline wishlist-action ${confirmation === "Saved to your wishlist." ? "wishlist-saved" : ""}`} disabled={saving} onClick={saveProduct}><Heart size={18} aria-hidden="true" /> {confirmation === "Saved to your wishlist." ? "Saved to Wishlist" : "Save to Wishlist"}</button>}
         </div>
         <p role="status">{confirmation}</p>
         {wishlistError && <p role="alert">{wishlistError}</p>}
         {cartError && <p role="alert">{cartError} <Link to="/cart">Open cart</Link></p>}
+        <div className="product-shopping-notes"><span><Truck size={18} /> Delivery across Karnataka</span><span><ShoppingBag size={18} /> Cash on delivery</span></div>
+        <details className="product-care-details"><summary>Plant care and size details</summary><PlantCareCues product={product} /><PlantSize height={variant?.height_cm} /></details>
       </div>
     </section>
     <div className="mobile-purchase-bar">

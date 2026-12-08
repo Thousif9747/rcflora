@@ -25,6 +25,12 @@ class Category(models.Model):
         return self.name
 
 
+class ProductArrangement(models.Model):
+    scope = models.CharField(max_length=180, unique=True)
+    product_ids = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=0)
+
+
 class Product(models.Model):
     class Placement(models.TextChoices):
         INDOOR = 'indoor', 'Indoors'

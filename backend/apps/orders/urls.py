@@ -6,5 +6,6 @@ router = DefaultRouter()
 router.register('', views.OrderViewSet)
 
 urlpatterns = [
+    path('guest/<uuid:key>/', views.GuestOrderView.as_view(), name='guest-order'),
     path('', include(router.urls)),
 ]

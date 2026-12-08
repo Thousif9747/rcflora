@@ -1,5 +1,7 @@
 import uuid
+from urllib.parse import urlsplit
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from rest_framework import permissions, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -20,6 +22,33 @@ from .serializers import (
 
 class TokenRefreshView(BaseTokenRefreshView):
     throttle_scope = 'refresh'
+
+
+class LocalAdminLoginView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_scope = 'login'
+
+    def post(self, request):
+        local_hosts = {'localhost', '127.0.0.1', '::1'}
+        origin = request.headers.get('Origin')
+        host = urlsplit('http://' + request.get_host()).hostname
+        if (
+            not settings.DEBUG or not getattr(settings, 'LOCAL_ADMIN_LOGIN', False)
+            or request.META.get('REMOTE_ADDR') not in local_hosts
+            or host not in local_hosts
+            or (origin and urlsplit(origin).hostname not in local_hosts)
+        ):
+            return Response(status=404)
+        user, _ = User.objects.get_or_create(
+            email='local-admin@staff.rcflora.invalid',
+            defaults={'role': 'ADM', 'is_staff': True, 'is_active': True, 'password': make_password(None)},
+        )
+        if not user.is_active or not user.is_staff or user.role != 'ADM':
+            return Response({'detail': 'Local administrator account is unavailable.'}, status=403)
+        refresh = RefreshToken.for_user(user)
+        return Response({'access': str(refresh.access_token), 'refresh': str(refresh),
+                         'user': UserSerializer(user, context={'request': request}).data})
 
 
 class RegisterView(APIView):

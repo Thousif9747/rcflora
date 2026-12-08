@@ -11,7 +11,7 @@ export function RequireAccount({ children }) {
 }
 
 export function SignIn() {
-  const { signIn } = useSession();
+  const { signIn, openLocalAdmin } = useSession();
   const navigate = useNavigate();
   const { state } = useLocation();
   const adminSignIn = /^\/admin(?:\/|$)/.test(state?.returnTo || '');
@@ -40,6 +40,15 @@ export function SignIn() {
   return (
     <section className="store-section account-page">
       <h1>{adminSignIn ? 'Admin sign in' : 'Sign in'}</h1>
+      {import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) && (
+        <Button disabled={busy} onClick={async () => {
+          setBusy(true);
+          setError('');
+          try { await openLocalAdmin(); navigate('/admin/products', { replace: true }); }
+          catch (problem) { setError(problem.message); }
+          finally { setBusy(false); }
+        }}>Open local admin</Button>
+      )}
       <form className="store-form" onSubmit={submit}>
         <Field label={adminSignIn ? 'Username or email' : 'Email'} id="login-email" name="email" type={adminSignIn ? 'text' : 'email'} autoComplete="username" required />
         <Field label="Password" id="login-password" name="password" type="password" autoComplete="current-password" required />
@@ -68,15 +77,20 @@ export function Account() {
 }
 
 export function Orders() {
+  const { user } = useSession();
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    accountRequest('/orders/')
+    const request = user ? accountRequest('/orders/') : Promise.all(
+      Object.keys(sessionStorage).filter(key => key.startsWith('rc-flora:order:'))
+        .map(key => accountRequest('/orders/guest/' + sessionStorage.getItem(key) + '/')),
+    );
+    request
       .then(data => { if (active) setOrders(data.results ?? data); })
       .catch(error => { if (active) setError(error.message); });
     return () => { active = false; };
-  }, []);
+  }, [user?.id]);
 
   return (
     <section className="store-section account-page">

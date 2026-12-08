@@ -22,6 +22,52 @@ from apps.payments.models import Payment
 from apps.catalog.models import Product, ProductVariant
 from apps.accounts.models import User
 from apps.serviceability.services import check_postal_code_serviceability
+from rest_framework.views import APIView
+from django.utils.crypto import salted_hmac
+from apps.accounts.serializers import normalize_indian_phone
+
+
+class GuestOrderView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_scope = 'login'
+
+    def guest_email(self, key):
+        digest = salted_hmac('guest-checkout', str(key)).hexdigest()
+        return f'{digest}@guest.rcflora.invalid'
+
+    def get(self, request, key):
+        order = Order.objects.filter(user__email=self.guest_email(key)).first()
+        if order is None:
+            return Response({'detail': 'Order not found.'}, status=404)
+        return Response(OrderSerializer(order, context={'request': request}).data)
+
+    @transaction.atomic
+    def post(self, request, key):
+        required = ['shipping_full_name', 'shipping_address', 'shipping_city', 'shipping_state', 'shipping_postal_code']
+        if any(not isinstance(request.data.get(field), str) or not request.data[field].strip()
+               or len(request.data[field]) > 255 for field in required):
+            raise RestValidationError({'detail': 'Complete all delivery address fields.'})
+        phone = normalize_indian_phone(request.data.get('shipping_phone', ''))
+        if not phone:
+            raise RestValidationError({'detail': 'Enter a valid Indian mobile number.'})
+        if request.data.get('payment_method', 'cod') != 'cod':
+            raise RestValidationError({'detail': 'Guest orders support cash on delivery.'})
+        user, _ = User.objects.get_or_create(
+            email=self.guest_email(key), defaults={'is_active': False, 'phone': phone},
+        )
+        User.objects.select_for_update().get(pk=user.pk)
+        existing = Order.objects.filter(user=user).first()
+        if existing:
+            return Response(OrderSerializer(existing, context={'request': request}).data)
+        request.user = user
+        view = OrderViewSet()
+        view.request = request
+        view.format_kwarg = None
+        response = view.create(request)
+        if response.status_code != 201:
+            transaction.set_rollback(True)
+        return response
 
 
 def generate_order_number():

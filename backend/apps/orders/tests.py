@@ -137,3 +137,43 @@ class GstInclusiveOrderCreationTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['checkout_method'], 'cod')
         self.assertFalse(response.data['upi_id'])
+
+class GuestCheckoutTests(TestCase):
+    def setUp(self):
+        GstInclusiveOrderCreationTests.setUp(self)
+        self.client = APIClient()
+        self.key = '87804ca5-99b7-4594-9383-0b01b0e634a1'
+        self.url = f'/api/orders/guest/{self.key}/'
+        self.payload = {
+            'payment_method': 'cod',
+            'items': [{'product': str(self.product.id), 'quantity': 1}],
+            'shipping_full_name': 'Guest Customer',
+            'shipping_phone': '9999999999',
+            'shipping_address': '1 Market Road',
+            'shipping_city': 'Bengaluru',
+            'shipping_state': 'Karnataka',
+            'shipping_postal_code': '560001',
+        }
+
+    @patch('apps.orders.views.check_postal_code_serviceability')
+    def test_guest_order_retry_reserves_stock_once_and_requires_secret_to_read(self, serviceability):
+        serviceability.return_value = {'serviceable': True, 'message': 'Available'}
+        first = self.client.post(self.url, self.payload, format='json')
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self.client.post(self.url, self.payload, format='json')
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertEqual(first.data['id'], second.data['id'])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(self.client.get('/api/orders/guest/27a645ae-3185-43a7-b412-535bc42547dc/').status_code, 404)
+        self.assertIn(self.client.get(f"/api/orders/{first.data['id']}/").status_code, [401, 403])
+
+    @patch('apps.orders.views.check_postal_code_serviceability')
+    def test_unserviceable_guest_order_creates_no_order_or_guest_identity(self, serviceability):
+        serviceability.return_value = {'serviceable': False, 'code': 'OUTSIDE_AREA', 'message': 'Unavailable'}
+        count = User.objects.count()
+        result = self.client.post(self.url, self.payload, format='json')
+        self.assertEqual(result.status_code, 400)
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(User.objects.count(), count)

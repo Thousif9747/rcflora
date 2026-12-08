@@ -9,6 +9,8 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 const label = value => value.replaceAll('_', ' ').toLowerCase();
 
 export function Checkout({ demo = false }) {
+  const { user } = useSession();
+  const [guestKey] = useState(() => sessionStorage.getItem('rc-flora:checkout-key') || crypto.randomUUID());
   const { items, clearCart, loading, saving, awaitingCart } = useCart();
   const navigate = useNavigate();
   const [payment, setPayment] = useState(null);
@@ -40,16 +42,27 @@ export function Checkout({ demo = false }) {
   const fee = Number(quote?.area?.delivery_fee ?? 0);
 
   async function useCurrentLocation() {
-    if (!navigator.geolocation) {
+    if (!window.isSecureContext || !navigator.geolocation) {
       setQuoteError('Location is unavailable on this device. Enter your address manually.');
       return;
     }
     setLocating(true);
     setQuoteError('');
+    setDelivery(null);
     try {
-      const { coords } = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, {
-        enableHighAccuracy: false, timeout: 10000, maximumAge: 60000,
-      }));
+      const locate = highAccuracy => new Promise((resolve, reject) => {
+        const timeout = highAccuracy ? 15000 : 10000;
+        const timer = setTimeout(() => reject({ code: 3 }), timeout + 1000);
+        navigator.geolocation.getCurrentPosition(
+          result => { clearTimeout(timer); resolve(result); },
+          problem => { clearTimeout(timer); reject(problem); },
+          { enableHighAccuracy: highAccuracy, timeout, maximumAge: 60000 },
+        );
+      });
+      const { coords } = await locate(false).catch(problem => {
+        if (problem.code === 2 || problem.code === 3) return locate(true);
+        throw problem;
+      });
       const result = await accountRequest('/serviceability/check/', {
         method: 'POST', payload: { latitude: coords.latitude, longitude: coords.longitude },
       });
@@ -65,8 +78,12 @@ export function Checkout({ demo = false }) {
         setDelivery(result);
       } else setQuoteError(result.message || 'Enter your delivery PIN code manually.');
     } catch (problem) {
-      setQuoteError(problem.code === 1 ? 'Location permission was denied. Enter your address manually.' :
-        problem instanceof Error ? problem.message : 'Your location could not be found. Enter your address manually.');
+      const messages = {
+        1: 'Allow location for this site using your browser’s site settings, then try again. You can also enter your address manually.',
+        2: 'Your device could not find its location. Turn on device location services and try again, or enter your address.',
+        3: 'Finding your location took too long. Try again with location services enabled, or enter your address.',
+      };
+      setQuoteError(messages[problem.code] || (problem instanceof Error ? problem.message : 'Your location could not be found. Enter your address manually.'));
     } finally { setLocating(false); }
   }
 
@@ -92,14 +109,20 @@ export function Checkout({ demo = false }) {
     setBusy(true);
     setError('');
     try {
-      const order = await accountRequest('/orders/', {
+      if (!user) sessionStorage.setItem('rc-flora:checkout-key', guestKey);
+      const order = await accountRequest(user ? '/orders/' : `/orders/guest/${guestKey}/`, {
         method: 'POST',
         payload: {
           ...Object.fromEntries(new FormData(event.currentTarget)),
           payment_method: payment.checkout_method,
+          ...(!user && { items: items.map(item => ({ product: item.productId, variant: item.variantId || null, quantity: item.quantity })) }),
         },
       });
       clearCart();
+      if (!user) {
+        sessionStorage.setItem(`rc-flora:order:${order.id}`, guestKey);
+        sessionStorage.removeItem('rc-flora:checkout-key');
+      }
       navigate(`/orders/${order.id}`, { replace: true });
     } catch (error) {
       setError(error.message);
@@ -173,9 +196,10 @@ export function OrderDetails() {
     let active = true;
     async function load() {
       try {
-        const order = await accountRequest(`/orders/${encodeURIComponent(id)}/`);
+        const guestKey = sessionStorage.getItem(`rc-flora:order:${id}`);
+        const order = await accountRequest(guestKey ? `/orders/guest/${guestKey}/` : `/orders/${encodeURIComponent(id)}/`);
         if (active) setState({ id, order, payment: null, error: '' });
-        if (user.role !== 'DLV' && order.payment?.id && order.payment.current_status !== 'COD') {
+        if (user && user.role !== 'DLV' && order.payment?.id && order.payment.current_status !== 'COD') {
           const payment = await accountRequest(`/payments/${order.payment.id}/`);
           if (active) setState({ id, order, payment, error: '' });
         }
@@ -185,7 +209,7 @@ export function OrderDetails() {
     }
     load();
     return () => { active = false; };
-  }, [id, user.role]);
+  }, [id, user?.role]);
 
   const { order, payment, error } = state.id === id ? state : {};
 
@@ -209,7 +233,7 @@ export function OrderDetails() {
   }
   return (
     <section className="store-section account-page">
-      {user.role === 'DLV' ? <Link to="/delivery">Assigned Deliveries</Link> : <Link to="/orders">My Orders</Link>}
+      {user?.role === 'DLV' ? <Link to="/delivery">Assigned Deliveries</Link> : <Link to="/shop">Continue shopping</Link>}
       {error && <p role="alert">{error}</p>}
       {!order && !error && <p role="status">Loading order…</p>}
       {order && (

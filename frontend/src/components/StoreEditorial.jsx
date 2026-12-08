@@ -18,7 +18,7 @@ const gardenCategories = [
 ];
 
 function GardenCategory({ slug, title }) {
-  const { data } = usePublicApi(`catalog/products/?category=${slug}&ordering=-created_at`);
+  const { data } = usePublicApi(`catalog/products/?category=${slug}&display_order=home:category:${slug}`);
   const products = entries(data).filter(product => product.image_url).slice(0, 4);
   if (!products.length) return null;
   return <section className="home-garden-category">
@@ -60,7 +60,7 @@ export function AnnouncementTicker() {
 }
 
 export function HomeClosingSections() {
-  const combos = usePublicApi('catalog/products/?category=combos&in_stock=true');
+  const combos = usePublicApi('catalog/products/?category=combos&in_stock=true&display_order=home:combos');
   const features = usePublicApi('content/articles/?kind=feature');
   const stories = usePublicApi('content/articles/?kind=founder');
   const reviews = usePublicApi('catalog/reviews/');

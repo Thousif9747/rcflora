@@ -100,7 +100,14 @@ export function SessionProvider({ children }) {
     if (refresh) await exchange('logout', { refresh }).catch(() => {});
   }
 
-  return <SessionContext.Provider value={{ user, loading, signIn, signOut }}>{children}</SessionContext.Provider>;
+  async function openLocalAdmin() {
+    const tokens = await exchange('local-admin', {});
+    saveTokens(tokens);
+    setUser(tokens.user);
+    return tokens.user;
+  }
+
+  return <SessionContext.Provider value={{ user, loading, signIn, signOut, openLocalAdmin }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

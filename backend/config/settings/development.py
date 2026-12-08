@@ -2,6 +2,7 @@ from .base import *
 import os
 
 DEBUG = True
+LOCAL_ADMIN_LOGIN = True
 ALLOWED_HOSTS = ['*']
 CORS_ALLOW_ALL_ORIGINS = True
 

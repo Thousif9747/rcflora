@@ -110,23 +110,23 @@ export function CartProvider({ children }) {
 
   async function addProducts(products) {
     if (loading || saving || awaitingCart) return false;
-    const lines = products.map(({ product, variant }) => {
+    const lines = products.map(({ product, variant, amount = 1 }) => {
       const id = variant?.id ?? product.id;
       const stock = variant?.stock ?? product.stock;
-      const quantity = (items.find(item => item.id === id)?.quantity ?? 0) + 1;
+      const quantity = (items.find(item => item.id === id)?.quantity ?? 0) + amount;
       return {
-        id, stock, quantity, productId: product.id, variantId: variant?.id,
+        id, stock, quantity, amount, productId: product.id, variantId: variant?.id,
         slug: product.slug, name: product.name, variantName: variant?.name,
         price: variant?.price ?? product.base_price, image: variant?.image || product.image_url,
         available: product.is_available,
       };
     });
-    if (lines.some(line => !line.available || line.quantity > line.stock)) return false;
+    if (lines.some(line => !Number.isInteger(line.amount) || line.amount < 1 || !line.available || line.quantity > line.stock)) return false;
     if (userId) return save(lines);
     setGuest(previous => {
       const next = new Map(previous.map(item => [item.id, item]));
       for (const line of lines) {
-        const quantity = (next.get(line.id)?.quantity ?? 0) + 1;
+        const quantity = (next.get(line.id)?.quantity ?? 0) + line.amount;
         if (quantity > line.stock) return previous;
         next.set(line.id, { ...line, quantity });
       }
@@ -135,8 +135,8 @@ export function CartProvider({ children }) {
     return true;
   }
 
-  function add(product, variant) {
-    return addProducts([{ product, variant }]);
+  function add(product, variant, amount = 1) {
+    return addProducts([{ product, variant, amount }]);
   }
 
 

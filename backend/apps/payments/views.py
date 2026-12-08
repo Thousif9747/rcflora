@@ -32,6 +32,11 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    def get_permissions(self):
+        if self.action == 'config' and self.request.method == 'GET':
+            return [permissions.AllowAny()]
+        return super().get_permissions()
+
     def get_queryset(self):
         if self.request.user.role == 'ADM':
             qs = Payment.objects.all()

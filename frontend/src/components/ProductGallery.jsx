@@ -21,6 +21,14 @@ export default function ProductGallery({ product, variant }) {
           <figcaption><strong>{variant.colour_name} Ribbed Ceramic</strong><br />Planter sample shown alongside the standard plant photo.</figcaption>
         </figure>
       )}
+      {!variant?.image && variant?.planter_style && !planterSample && (
+        <figure className="selected-planter-preview">
+          <span className={`planter-drawing planter-drawing-${variant.planter_style.toLowerCase().replaceAll(' ', '-')}`} aria-hidden="true">
+            <i style={{ backgroundColor: variant.colour_hex || undefined }} />
+          </span>
+          <figcaption><strong>{variant.planter_style}</strong><span>{variant.colour_name || 'Nursery finish'} · Planter illustration</span></figcaption>
+        </figure>
+      )}
       {images[current] && product.plant_placement && (
         <div className="leaf-detail">
           <Button className="button-outline" aria-expanded={detail} onClick={() => setDetail(open => !open)}>{detail ? 'Hide Leaf Detail' : 'See Leaf Detail'}</Button>
