@@ -1,9 +1,9 @@
+import HomeProductPages from './HomeProductPages.jsx';
 import { useState } from 'react';
 import { ArrowUpRight, Leaf, Pause, Play, Quote } from 'lucide-react';
 import { Link } from 'react-router';
 import preview from '../catalogPreview.js';
 import { usePublicApi } from '../hooks/usePublicApi.js';
-import { CatalogProducts } from './ProductSuggestions.jsx';
 
 const entries = data => Array.isArray(data) ? data : data?.results ?? [];
 
@@ -18,15 +18,12 @@ const gardenCategories = [
 ];
 
 function GardenCategory({ slug, title }) {
-  const { data } = usePublicApi(`catalog/products/?category=${slug}&display_order=home:category:${slug}`);
-  const products = entries(data).filter(product => product.image_url).slice(0, 4);
-  if (!products.length) return null;
   return <section className="home-garden-category">
     <div className="section-heading">
       <h3>{title}</h3>
       <Link to={`/shop?category=${slug}`}>Browse Category <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </div>
-    <CatalogProducts products={products} />
+    <HomeProductPages query={`category=${slug}&display_order=home:category:${slug}`} label={title} />
   </section>;
 }
 
@@ -60,7 +57,6 @@ export function AnnouncementTicker() {
 }
 
 export function HomeClosingSections() {
-  const combos = usePublicApi('catalog/products/?category=combos&in_stock=true&display_order=home:combos');
   const features = usePublicApi('content/articles/?kind=feature');
   const stories = usePublicApi('content/articles/?kind=founder');
   const reviews = usePublicApi('catalog/reviews/');
@@ -68,7 +64,6 @@ export function HomeClosingSections() {
   const offers = usePublicApi(preview ? '' : 'catalog/offers/?is_homepage_banner=true');
   const feature = entries(features.data)[0];
   const story = entries(stories.data)[0];
-  const sets = entries(combos.data).slice(0, 4);
   const customerReviews = entries(reviews.data).slice(0, 4);
   const banners = [
     ...entries(ads.data).map(banner => ({ ...banner, text: banner.title })),
@@ -90,10 +85,10 @@ export function HomeClosingSections() {
             : <div key={banner.id}>{picture}</div>;
         })}</div>
       </section>}
-      {sets.length > 0 && <section className="store-section combo-collection">
+      <section className="store-section combo-collection">
         <div className="section-heading"><div><h2>Plant Bundle Offers</h2><p>Pick four plants for your bundle or browse ready-made sets.</p></div><Link to="/shop?category=combos">Browse Combos <ArrowUpRight size={16} aria-hidden="true" /></Link></div>
-        <CatalogProducts products={sets} />
-      </section>}
+        <HomeProductPages query="category=combos&in_stock=true&display_order=home:combos" label="Plant bundles" />
+      </section>
       <section className="store-section flora-editorial">
         <div className="flora-editorial-copy">
           <h2>{feature?.title || 'Make Space for Something Green'}</h2>

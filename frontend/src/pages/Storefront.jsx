@@ -1,3 +1,4 @@
+import HomeProductPages from '../components/HomeProductPages.jsx';
 import StoreLocation from '../components/StoreLocation.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import preview from '../catalogPreview.js';
@@ -203,18 +204,9 @@ function GrowARoom() {
 
 export function StoreHome() {
   const categories = usePublicApi('catalog/categories/?all=true');
-  const featured = usePublicApi('catalog/products/?is_featured=true&display_order=home:featured');
-  const indoor = usePublicApi('catalog/products/?category=indoor-plants&in_stock=true&display_order=home:indoor');
-  const outdoor = usePublicApi('catalog/products/?category=outdoor-plants&in_stock=true&display_order=home:outdoor');
-  const arrivals = usePublicApi('catalog/products/?display_order=home:new&in_stock=true');
-  const gifts = usePublicApi('catalog/products/?category=gifting&is_available=true&display_order=home:gifts');
-  const nursery = usePublicApi('catalog/products/?collection=nursery&display_order=home:nursery');
-  const nurseryPicks = list(nursery.data)
-    .filter(product => product.image_url && product.category_slug !== 'combos')
-    .slice(0, 6);
 
   return (
-    <>
+    <div className="store-home">
       <HomeHero />
       <section className="store-section category-intro">
         <div className="section-heading"><h2>Shop by Category</h2><Link to="/categories">View All Categories <ArrowRight size={17} /></Link></div>
@@ -225,16 +217,15 @@ export function StoreHome() {
       </nav>
       <section className="store-section favourites">
         <div className="section-heading"><h2>Handpicked Plants Worth Bringing Home</h2><Link to="/shop">View All Products <ArrowRight size={17} /></Link></div>
-        <CatalogStatus state={featured} empty="Featured plants will appear here as the nursery adds them." />
-        <CatalogProducts products={list(featured.data).slice(0, 6)} />
+        <HomeProductPages query="is_featured=true&display_order=home:featured" label="Handpicked plants" />
       </section>
-      {nurseryPicks.length > 0 && <section className="store-section">
+      <section className="store-section">
         <div className="section-heading">
           <div><h2>Explore the Nursery Collection</h2><p>Browse flowering plants, leafy favourites, and bulbs for your garden.</p></div>
           <Link to="/shop?collection=nursery">View the Collection <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
-        <CatalogProducts products={nurseryPicks} />
-      </section>}
+        <HomeProductPages query="collection=nursery&display_order=home:nursery" label="Nursery collection" />
+      </section>
       <section className="store-section">
         <div className="care-banner home-care">
           <h2>Plant Care Guides</h2>
@@ -244,8 +235,7 @@ export function StoreHome() {
       </section>
       <section className="store-section">
         <div className="section-heading"><h2>New Arrivals</h2><Link to="/shop?ordering=-created_at&in_stock=true">Shop New Arrivals <ArrowRight size={17} /></Link></div>
-        <CatalogStatus state={arrivals} empty="New products will appear here as they become available." />
-        <CatalogProducts products={list(arrivals.data).slice(0, 6)} />
+        <HomeProductPages query="display_order=home:new&in_stock=true" label="New arrivals" />
       </section>
       <section className="store-section">
         <div className="finder-banner">
@@ -255,13 +245,11 @@ export function StoreHome() {
       </section>
       <section className="store-section">
         <div className="section-heading"><h2>Bring More Green Indoors</h2><Link to={shopLink('indoor-plants')}>Shop Indoor Plants <ArrowRight size={17} /></Link></div>
-        <CatalogStatus state={indoor} empty="Indoor plants will appear here when they are available." />
-        <CatalogProducts products={list(indoor.data).slice(0, 6)} />
+        <HomeProductPages query="category=indoor-plants&in_stock=true&display_order=home:indoor" label="Indoor plants" />
       </section>
       <section className="store-section">
         <div className="section-heading"><h2>Make Your Balcony Bloom</h2><Link to={shopLink('outdoor-plants')}>Shop Outdoor Plants <ArrowRight size={17} /></Link></div>
-        <CatalogStatus state={outdoor} empty="Outdoor plants will appear here when they are available." />
-        <CatalogProducts products={list(outdoor.data).slice(0, 6)} />
+        <HomeProductPages query="category=outdoor-plants&in_stock=true&display_order=home:outdoor" label="Outdoor plants" />
       </section>
       <GrowARoom />
       <section className="store-section home-editorial">
@@ -276,8 +264,7 @@ export function StoreHome() {
         <article>
           <h2>Gifts to Shop</h2>
           <p>Explore gifts for plant lovers, or enquire about a corporate order.</p>
-          <CatalogStatus state={gifts} empty="Gift items will appear here when available." />
-          <CatalogProducts products={list(gifts.data).slice(0, 2)} />
+          <HomeProductPages query="category=gifting&is_available=true&display_order=home:gifts" label="Gifts" />
           <div className="control-row">
             <Link className="button" to={shopLink('gifting')}>Shop Gifts</Link>
             <Link className="button button-outline" to="/contact?topic=gifting">Corporate Gifting</Link>
@@ -295,7 +282,7 @@ export function StoreHome() {
       </section>}
       <HomeGardenCollections />
       <HomeClosingSections />
-    </>
+    </div>
   );
 }
 
