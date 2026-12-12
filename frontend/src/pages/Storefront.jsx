@@ -2,7 +2,7 @@ import StoreLocation from '../components/StoreLocation.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import preview from '../catalogPreview.js';
 import { usePublicApi } from '../hooks/usePublicApi.js';
-import { ArrowRight, BookOpen, Grid2X2, Headphones, Heart, House, Leaf, Menu, Phone, MessageCircle, ShieldCheck, ShoppingBag, Sprout, Truck, UserRound } from 'lucide-react';
+import { ArrowRight, BookOpen, Grid2X2, Heart, House, Leaf, Menu, Phone, MessageCircle, ShoppingBag, Sprout, Truck, UserRound } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { accountRequest, useSession } from '../context/Session.jsx';
 import { useCart } from '../context/GuestCart.jsx';
@@ -216,12 +216,6 @@ export function StoreHome() {
   return (
     <>
       <HomeHero />
-      <div className="store-benefits">
-        <span><Leaf aria-hidden="true" />Nursery-grown plants</span>
-        <span><Truck aria-hidden="true" />Delivery eligibility at checkout</span>
-        <span><ShieldCheck aria-hidden="true" />Cash on delivery</span>
-        <span><Headphones aria-hidden="true" />Plant care essentials</span>
-      </div>
       <section className="store-section category-intro">
         <div className="section-heading"><h2>Shop by Category</h2><Link to="/categories">View All Categories <ArrowRight size={17} /></Link></div>
         <CatalogStatus state={categories} empty="Categories will appear when the catalog is published." />
