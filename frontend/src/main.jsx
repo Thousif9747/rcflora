@@ -43,6 +43,8 @@ const PlantFinder = lazy(() => import('./pages/PlantFinder.jsx'));
 
 if (preview) document.documentElement.classList.add('catalog-preview');
 
+import StoreLocation from './components/StoreLocation.jsx';
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
@@ -94,6 +96,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path="offers/new" element={<AdminResource key="new-offer" kind="offers" />} />
                 <Route path="offers/:id/edit" element={<AdminResource key="edit-offer" kind="offers" />} />
                 <Route path="advertisements" element={<AdminResource key="advertisements" kind="advertisements" />} />
+                <Route path="store-location" element={<StoreLocation admin />} />
                 <Route path="payment-settings" element={<AdminPaymentSettings />} />
                 <Route path="delivery-partners" element={<AdminDeliveryPartners />} />
                 <Route path="bill-generator" element={<BillGenerator />} />

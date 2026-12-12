@@ -95,6 +95,9 @@ function PaymentWorkspace() {
       <h2>Payment settings</h2>
       {config && (
         <form className="store-form" onSubmit={updateConfig}>
+          <label className="field">Payment methods<select name="checkout_mode" defaultValue={config.checkout_mode || config.checkout_method}>
+            <option value="both">Cash on Delivery + QR payment</option><option value="cod">Cash on Delivery only</option><option value="online">QR payment only</option>
+          </select></label>
           <Field label="UPI ID" id="store-upi-id" name="upi_id" defaultValue={config.upi_id} maxLength={100} />
           <label className="field">Bank transfer instructions<textarea name="payment_details" rows={4} defaultValue={config.payment_details} /></label>
           <Field label="UPI QR code" id="store-upi-qr" name="qr_code_image" type="file" accept="image/jpeg,image/png,image/webp" />

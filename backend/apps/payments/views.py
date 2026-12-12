@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.core.files.base import ContentFile
 import uuid
 from fpdf import FPDF
+from .configuration import available_payment_methods
 from .models import Payment, PaymentProof, PaymentStatusHistory, Receipt
 from .serializers import PaymentSerializer, PaymentProofSerializer, ReceiptSerializer
 from apps.orders.models import OrderStatusHistory
@@ -53,7 +54,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def upload_proof(self, request, pk=None):
         payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
-        if payment.current_status not in ('INITIATED', 'PROOF_UPLOADED', 'REJECTED'):
+        if payment.order.current_status in ('CANCELLED', 'DELIVERED') or payment.current_status not in ('INITIATED', 'PROOF_UPLOADED', 'REJECTED'):
             return Response({'detail': 'Cannot upload proof for this payment'}, status=status.HTTP_400_BAD_REQUEST)
 
         uploaded_file = request.FILES.get('file')
@@ -111,7 +112,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({'detail': 'Only admins can review payments'}, status=status.HTTP_403_FORBIDDEN)
 
         payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
-        if payment.current_status != 'PROOF_UPLOADED':
+        if payment.order.current_status == 'CANCELLED' or payment.current_status != 'PROOF_UPLOADED':
             return Response({'detail': 'Only submitted payment proofs can be reviewed.'}, status=status.HTTP_400_BAD_REQUEST)
 
         decision = request.data.get('decision')
@@ -711,6 +712,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             if request.user.role != 'ADM':
                 return Response({'detail': 'Only admins can update payment config'}, status=status.HTTP_403_FORBIDDEN)
 
+            mode = request.data.get('checkout_mode')
+            if mode is not None and mode not in ('cod', 'online', 'both'):
+                return Response({'detail': 'Choose COD, QR payment, or both.'}, status=400)
             image = request.FILES.get('qr_code_image')
             if image:
                 extension = validate_upload_image(image)
@@ -729,6 +733,8 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     expires_at=timezone.now(),
                 )
 
+            if mode is not None:
+                payment.checkout_mode = mode
             if image:
                 payment.qr_code_image = image
             if 'upi_id' in request.data:
@@ -738,7 +744,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             payment.save()
 
             return Response({
-                'checkout_method': settings.CHECKOUT_PAYMENT_METHOD,
+                'checkout_method': (payment.checkout_mode if payment else '') or settings.CHECKOUT_PAYMENT_METHOD,
+                'available_methods': available_payment_methods(),
+                'checkout_mode': (payment.checkout_mode if payment else '') or settings.CHECKOUT_PAYMENT_METHOD,
                 'qr_code_image': request.build_absolute_uri(payment.qr_code_image.url) if payment.qr_code_image else None,
                 'upi_id': payment.upi_id or '',
                 'payment_details': payment.payment_details or '',
@@ -748,7 +756,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         payment = Payment.objects.filter(order__isnull=True).first()
 
         return Response({
-            'checkout_method': settings.CHECKOUT_PAYMENT_METHOD,
+            'checkout_method': (payment.checkout_mode if payment else '') or settings.CHECKOUT_PAYMENT_METHOD,
+            'available_methods': available_payment_methods(),
+            'checkout_mode': (payment.checkout_mode if payment else '') or settings.CHECKOUT_PAYMENT_METHOD,
             'qr_code_image': request.build_absolute_uri(payment.qr_code_image.url) if payment and payment.qr_code_image else None,
             'upi_id': payment.upi_id if payment else '',
             'payment_details': payment.payment_details if payment else '',

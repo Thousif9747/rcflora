@@ -14,6 +14,7 @@ export function Checkout({ demo = false }) {
   const { items, clearCart, loading, saving, awaitingCart } = useCart();
   const navigate = useNavigate();
   const [payment, setPayment] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('cod');
   const [postalCode, setPostalCode] = useState('');
   const [address, setAddress] = useState({ street: '', city: '', state: '' });
   const [locating, setLocating] = useState(false);
@@ -35,8 +36,9 @@ export function Checkout({ demo = false }) {
     return () => { active = false; };
   }, [demo]);
 
-  const isCod = payment?.checkout_method === 'cod';
-  const available = isCod || Boolean(payment?.checkout_method === 'online' && (payment.upi_id || payment.qr_code_image || payment.payment_details));
+  const methods = payment?.available_methods ?? (payment ? [payment.checkout_method] : []);
+  const selectedMethod = methods.includes(paymentMethod) ? paymentMethod : methods[0];
+  const available = Boolean(selectedMethod);
   const quote = delivery?.postal_code === postalCode ? delivery : null;
   const itemTotal = items.reduce((paisa, item) => paisa + Math.round(Number(item.lineTotal ?? item.price * item.quantity) * 100), 0) / 100;
   const fee = Number(quote?.area?.delivery_fee ?? 0);
@@ -114,7 +116,7 @@ export function Checkout({ demo = false }) {
         method: 'POST',
         payload: {
           ...Object.fromEntries(new FormData(event.currentTarget)),
-          payment_method: payment.checkout_method,
+          payment_method: selectedMethod,
           ...(!user && { items: items.map(item => ({ product: item.productId, variant: item.variantId || null, quantity: item.quantity })) }),
         },
       });
@@ -174,9 +176,10 @@ export function Checkout({ demo = false }) {
           </details>
           <h2>Payment</h2>
           {demo ? <p>Cash on Delivery · {money.format(itemTotal)} before delivery</p> : configError ? <p role="alert">{configError}</p> : !payment ? <p role="status">Loading payment options…</p> :
-            isCod ? <p><strong>Cash on Delivery</strong><br />Pay your order total in cash when it arrives.</p> :
-            available ? <p>Manual payment. Your order page will show the confirmed amount and payment details.</p> :
-              <p>Payment is unavailable until the shop configures a payment method.</p>}
+            available ? <fieldset className="checkout-methods"><legend>Choose how to pay</legend>
+              {methods.map(method => <label key={method}><input type="radio" name="selected_payment" value={method} checked={selectedMethod === method} onChange={() => setPaymentMethod(method)} />
+                <strong>{method === 'cod' ? 'Cash on Delivery' : 'UPI / QR payment'}</strong><span>{method === 'cod' ? 'Pay in cash when your order arrives.' : 'Place your order, scan the QR and upload payment proof for verification.'}</span></label>)}
+            </fieldset> : <p>Payment is unavailable until the shop configures a payment method.</p>}
           {error && <p role="alert">{error}</p>}
           <Button type="submit" disabled={!available || !quote?.serviceable || busy || saving}>{busy ? 'Placing order…' : 'Place order'}</Button>
         </form>
@@ -198,7 +201,7 @@ export function OrderDetails() {
       try {
         const guestKey = sessionStorage.getItem(`rc-flora:order:${id}`);
         const order = await accountRequest(guestKey ? `/orders/guest/${guestKey}/` : `/orders/${encodeURIComponent(id)}/`);
-        if (active) setState({ id, order, payment: null, error: '' });
+        if (active) setState({ id, order, payment: order.payment_details || null, error: '' });
         if (user && user.role !== 'DLV' && order.payment?.id && order.payment.current_status !== 'COD') {
           const payment = await accountRequest(`/payments/${order.payment.id}/`);
           if (active) setState({ id, order, payment, error: '' });
@@ -219,11 +222,12 @@ export function OrderDetails() {
     setUploading(true);
     setUploadError('');
     try {
-      const updatedPayment = await accountRequest(`/payments/${payment.id}/upload_proof/`, {
+      const guestKey = sessionStorage.getItem(`rc-flora:order:${id}`);
+      const updatedPayment = await accountRequest(guestKey ? `/orders/guest/${guestKey}/payment-proof/` : `/payments/${payment.id}/upload_proof/`, {
         method: 'POST', payload: formData,
       });
       setState(current => current.id === id ? { ...current, payment: updatedPayment } : current);
-      const updatedOrder = await accountRequest(`/orders/${encodeURIComponent(id)}/`);
+      const updatedOrder = await accountRequest(guestKey ? `/orders/guest/${guestKey}/` : `/orders/${encodeURIComponent(id)}/`);
       setState(current => current.id === id ? { ...current, order: updatedOrder } : current);
     } catch (error) {
       setUploadError(error.message);
@@ -245,7 +249,7 @@ export function OrderDetails() {
           </ul>
           <p>Delivery fee {money.format(order.shipping_fee ?? 0)}</p>
           <p className="cart-subtotal">Order total <strong>{money.format(order.total_amount)}</strong></p>
-          {user.id === order.user && order.current_status === 'DELIVERED' && (
+          {user?.id === order.user && order.current_status === 'DELIVERED' && (
             <Link className="button button-outline" to={`/claims?order=${order.id}`}>Request or Track a Return</Link>
           )}
           <h2>Tracking history</h2>
@@ -258,9 +262,12 @@ export function OrderDetails() {
                 order.current_status === 'CANCELLED' ? 'Order cancelled.' : `Pay ${money.format(order.total_amount)} in cash on delivery.`}</p>
             </section>
           )}
-          {payment && payment.chosen_method !== 'cod' && (
+          {payment && payment.chosen_method !== 'cod' && order.current_status !== 'CANCELLED' && (
             <section className="order-payment">
-              <h2>Payment</h2>
+              <h2>UPI / QR Payment</h2>
+              <p>Pay exactly <strong>{money.format(order.total_amount)}</strong>. Upload your payment screenshot below. Payment is confirmed after the shop verifies it.</p>
+              {payment.current_status === 'PROOF_UPLOADED' && <p role="status">Payment proof received. Waiting for shop verification.</p>}
+              {payment.admin_remarks && <p>{payment.admin_remarks}</p>}
               <p className="status-label">{label(payment.current_status)}</p>
               {['INITIATED', 'PROOF_UPLOADED', 'REJECTED'].includes(payment.current_status) && (
                 <form className="store-form proof-upload" onSubmit={uploadProof}>
@@ -271,7 +278,7 @@ export function OrderDetails() {
               )}
               {['INITIATED', 'REJECTED'].includes(payment.current_status) && (
                 <>
-                  {payment.upi_id && <p>UPI ID <strong>{payment.upi_id}</strong></p>}
+                  {payment.upi_id && <><p>UPI ID <strong>{payment.upi_id}</strong></p><a className="button" href={`upi://pay?${new URLSearchParams({pa:payment.upi_id,pn:'RC Flora',am:String(order.total_amount),cu:'INR',tn:order.order_number})}`}>Pay using a UPI app</a></>}
                   {payment.payment_details && <p className="payment-instructions">{payment.payment_details}</p>}
                   {payment.qr_code_image && <img src={payment.qr_code_image} alt="UPI payment QR code" width={200} />}
                 </>

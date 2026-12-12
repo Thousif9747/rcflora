@@ -26,6 +26,7 @@ class Payment(models.Model):
     qr_code_image = models.ImageField(upload_to='payment_qr/', null=True, blank=True)
     upi_id = models.CharField(max_length=100, blank=True, default='')
     payment_details = models.TextField(blank=True, default='')
+    checkout_mode = models.CharField(max_length=10, choices=[('cod', 'COD'), ('online', 'QR payment'), ('both', 'COD and QR payment')], blank=True, default='')
     chosen_method = models.CharField(max_length=20, blank=True, default='')
     reviewed_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField()

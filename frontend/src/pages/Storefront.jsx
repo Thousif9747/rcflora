@@ -1,3 +1,4 @@
+import StoreLocation from '../components/StoreLocation.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import preview from '../catalogPreview.js';
 import { usePublicApi } from '../hooks/usePublicApi.js';
@@ -102,7 +103,7 @@ function StoreFooter() {
         <div className="footer-brand">
           <Link to="/" className="store-footer-brand"><Leaf size={27} aria-hidden="true" /> RC FLORA</Link>
           <p>Bring Nature Home</p>
-          <p>Plants, planters and garden essentials for greener spaces.</p>
+          <p>Plants, planters and garden essentials for greener spaces.</p><StoreLocation />
         </div>
         <nav aria-label="Shop footer links">
           <h2>Shop</h2>

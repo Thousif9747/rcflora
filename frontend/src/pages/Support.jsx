@@ -1,3 +1,4 @@
+import StoreLocation from '../components/StoreLocation.jsx';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button, Field } from '../components/DesignKit.jsx';
@@ -48,7 +49,7 @@ export function Contact() {
 
   return (
     <section className="store-section account-page">
-      <h1>Contact RC Flora</h1>
+      <h1>Contact RC Flora</h1><StoreLocation />
       <form key={service || topic} className="store-form" onSubmit={submit}>
         <Field label="Name" name="name" id="enquiry-name" autoComplete="name" maxLength={120} required />
         <Field label="Email" name="email" id="enquiry-email" type="email" autoComplete="email" required />

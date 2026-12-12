@@ -40,7 +40,10 @@ class GuestOrderView(APIView):
         order = Order.objects.filter(user__email=self.guest_email(key)).first()
         if order is None:
             return Response({'detail': 'Order not found.'}, status=404)
-        return Response(OrderSerializer(order, context={'request': request}).data)
+        data = OrderSerializer(order, context={'request': request}).data
+        from apps.payments.serializers import PaymentSerializer
+        data['payment_details'] = PaymentSerializer(order.payment, context={'request': request}).data
+        return Response(data)
 
     @transaction.atomic
     def post(self, request, key):
@@ -51,8 +54,6 @@ class GuestOrderView(APIView):
         phone = normalize_indian_phone(request.data.get('shipping_phone', ''))
         if not phone:
             raise RestValidationError({'detail': 'Enter a valid Indian mobile number.'})
-        if request.data.get('payment_method', 'cod') != 'cod':
-            raise RestValidationError({'detail': 'Guest orders support cash on delivery.'})
         user, _ = User.objects.get_or_create(
             email=self.guest_email(key), defaults={'is_active': False, 'phone': phone},
         )
@@ -68,6 +69,21 @@ class GuestOrderView(APIView):
         if response.status_code != 201:
             transaction.set_rollback(True)
         return response
+
+
+class GuestPaymentProofView(GuestOrderView):
+    http_method_names = ['post', 'options']
+    def post(self, request, key):
+        order = Order.objects.filter(user__email=self.guest_email(key)).first()
+        if order is None:
+            return Response({'detail': 'Order not found.'}, status=404)
+        from apps.payments.views import PaymentViewSet
+        request.user = order.user
+        view = PaymentViewSet()
+        view.request = request
+        view.format_kwarg = None
+        view.get_object = lambda: order.payment
+        return view.upload_proof(request, pk=order.payment.pk)
 
 
 def generate_order_number():
@@ -260,7 +276,8 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     def create(self, request, *args, **kwargs):
         User.objects.select_for_update().get(pk=request.user.pk)
         payment_method = request.data.get('payment_method', settings.CHECKOUT_PAYMENT_METHOD)
-        if payment_method != settings.CHECKOUT_PAYMENT_METHOD:
+        from apps.payments.configuration import available_payment_methods
+        if payment_method not in available_payment_methods():
             raise RestValidationError({'payment_method': 'This payment method is currently unavailable. Refresh checkout and try again.'})
 
         gift_note = request.data.get('gift_note', '')
@@ -396,6 +413,7 @@ class OrderViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
             payment = Payment.objects.create(
                 order=order,
                 expected_amount=total_amount,
+                chosen_method='online',
                 qr_reference=f'QR-{uuid.uuid4().hex[:8].upper()}',
                 expires_at=timezone.now(),
             )

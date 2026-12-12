@@ -107,7 +107,7 @@ export function AdminPaymentSettings() {
     {state.error && <p role="alert">{state.error}</p>}
     {!config && !state.error && <p role="status">Loading payment settings…</p>}
     {config && <>
-      <p>Checkout payment method: <strong>{config.checkout_method === 'cod' ? 'Cash on delivery' : 'Manual UPI'}</strong></p>
+      <p>Checkout payment method: <strong>{config.checkout_mode === 'both' ? 'Cash on Delivery + QR payment' : config.checkout_method === 'cod' ? 'Cash on delivery' : 'Manual UPI'}</strong></p>
       <p>Payment instructions and the QR code apply when manual UPI is enabled.</p>
       <form className="admin-product-form" onSubmit={async event => {
         event.preventDefault();
@@ -124,7 +124,10 @@ export function AdminPaymentSettings() {
         finally { setSaving(false); }
       }}>
         <fieldset disabled={saving}>
-          <legend>Manual UPI details</legend>
+          <legend>Checkout payment options</legend>
+          <label>Payment methods<select name="checkout_mode" defaultValue={config.checkout_mode || config.checkout_method}>
+            <option value="both">Cash on Delivery + QR payment</option><option value="cod">Cash on Delivery only</option><option value="online">QR payment only</option>
+          </select></label>
           <label>UPI ID<input name="upi_id" defaultValue={config.upi_id ?? ''} /></label>
           <label>Payment instructions<textarea name="payment_details" defaultValue={config.payment_details ?? ''} /></label>
           {config.qr_code_image && <img src={config.qr_code_image} alt="Current payment QR code" className="admin-cover-image" />}

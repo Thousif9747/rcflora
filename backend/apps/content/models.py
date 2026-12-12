@@ -24,3 +24,11 @@ class Article(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class StoreLocation(models.Model):
+    name = models.CharField(max_length=120, default='RC Flora')
+    address = models.TextField(blank=True)
+    maps_url = models.URLField(blank=True)
+    opening_hours = models.CharField(max_length=200, blank=True)
+    phone = models.CharField(max_length=25, blank=True)

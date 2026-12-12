@@ -896,3 +896,18 @@ label.variant-swatches select { max-width: 100%; width: 100%; }
 .admin-order-list button { flex: none; min-height: 36px; min-width: 36px; padding: .35rem; border: 1px solid var(--color-sand); border-radius: 7px; font-size: .75rem; background: white; cursor: pointer; }
 .admin-order-list button:disabled { opacity: .35; cursor: default; }
 @media(max-width: 600px) { .admin-order-list li { flex-wrap: wrap; gap: .35rem; } .admin-order-list img { width: 36px; height: 36px; } .admin-order-name { flex-basis: calc(100% - 110px); } }
+
+/* Compact mobile campaign banner: half the previous 25rem height. */
+@media (max-width: 760px) {
+  .store-hero.hero-carousel { min-height: 12.5rem; height: 12.5rem; align-items: center; }
+  .hero-carousel .store-hero-copy { margin-left: 1rem; padding: .65rem .75rem 3rem 0; }
+  .hero-carousel .eyebrow { font-size: .6rem; margin-bottom: .4rem; }
+  .hero-carousel .store-hero-copy h1 { font-size: clamp(1.65rem, 7vw, 2.1rem); line-height: 1; max-width: 15rem; margin-bottom: .6rem; }
+  .hero-carousel .store-hero-copy .button { padding: .55rem .85rem; min-height: 36px; font-size: .72rem; }
+  .hero-carousel .hero-controls { bottom: .2rem; }
+}
+.checkout-methods { border: 0; padding: 0; display: grid; gap: .75rem; }
+.checkout-methods label { padding: 1rem; border: 1px solid #b8d2bf; border-radius: 12px; display: grid; grid-template-columns: 24px 1fr; gap: .3rem .5rem; cursor: pointer; }
+.checkout-methods label:has(input:checked) { background: #edf8ef; border-color: #087b48; }
+.checkout-methods label span { grid-column: 2; font-size: .85rem; }
+.order-payment img { max-width: 100%; height: auto; }

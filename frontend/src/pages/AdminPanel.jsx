@@ -13,7 +13,7 @@ const sections = [
   ['Operations', [
     ['Orders', '/admin/orders', Package], ['Delivery Partners', '/admin/delivery-partners', Truck],
     ['Inventory', '/admin/inventory', Boxes], ['Payments', '/admin/payments', CreditCard],
-    ['Payment Settings', '/admin/payment-settings', Settings], ['Return Claims', '/admin/returns', Undo2],
+    ['Store Location', '/admin/store-location', Leaf], ['Payment Settings', '/admin/payment-settings', Settings], ['Return Claims', '/admin/returns', Undo2],
     ['Bill Generator', '/admin/bill-generator', FileText],
   ]],
   ['Marketing', [
